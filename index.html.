@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MentorMind - כלי עזר דיגיטלי לחונכים</title>
+    <style>
+        :root {
+            --primary: #1a73e8;
+            --secondary: #34a853;
+            --danger: #ea4335;
+            --bg: #f8f9fa;
+            --card-bg: #ffffff;
+            --text: #202124;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+        .container {
+            max-width: 700px;
+            width: 100%;
+            background: var(--card-bg);
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+        }
+        h1 { text-align: center; color: var(--primary); margin-bottom: 5px; }
+        .subtitle { text-align: center; color: #5f6368; margin-top: 0; margin-bottom: 25px; }
+        
+        .alert-box {
+            background-color: #fef7e0;
+            border-right: 4px solid #fbbc04;
+            padding: 12px 15px;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            margin-bottom: 20px;
+        }
+
+        label { font-weight: bold; display: block; margin-top: 15px; margin-bottom: 5px; }
+        
+        input[type="password"], textarea {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #dadce0;
+            border-radius: 6px;
+            box-sizing: border-box;
+            font-size: 1rem;
+            margin-bottom: 15px;
+        }
+        
+        .checkbox-group {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .checkbox-item {
+            display: flex;
+            align-items: center;
+            background: #f1f3f4;
+            padding: 10px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+        .checkbox-item input { margin-left: 10px; }
+
+        button {
+            width: 100%;
+            background-color: var(--primary);
+            color: white;
+            padding: 14px;
+            border: none;
+            border-radius: 6px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        button:hover { background-color: #1557b0; }
+        button:disabled { background-color: #bdc3c7; cursor: not-allowed; }
+
+        #output {
+            margin-top: 30px;
+            padding: 20px;
+            border-top: 2px solid #eee;
+            line-height: 1.6;
+            white-space: pre-line;
+        }
+        .loading { text-align: center; display: none; color: var(--primary); font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>MentorMind 🧠</h1>
+    <p class="subtitle">הופכים סיטואציות להתערבויות שיקומיות מקדמות החלמה</p>
+
+    <div class="alert-box">
+        ⚠️ <strong>שומרים על פרטיות:</strong> נא לא להזין שמות מלאים או פרטים מזהים של החניכים!
+    </div>
+
+    <label for="apiKey">מפתח API של Gemini (חינמי מגוגל):</label>
+    <input type="password" id="apiKey" placeholder="הדביקי כאן את המפתח שמתחיל ב-AIzaSy">
+
+    <label>תחום הסיטואציה:</label>
+    <div class="checkbox-group">
+        <label class="checkbox-item"><input type="checkbox" name="domain" value="תעסוקה"> 💼 תעסוקה</label>
+        <label class="checkbox-item"><input type="checkbox" name="domain" value="דיור"> 🏠 דיור ומגורים</label>
+        <label class="checkbox-item"><input type="checkbox" name="domain" value="פנאי וחברה"> 👥 פנאי וחברה</label>
+        <label class="checkbox-item"><input type="checkbox" name="domain" value="מיומנויות יומיום"> 🧹 מיומנויות יום-יום</label>
+    </div>
+
+    <label for="situation">תארי את הסיטואציה שקרתה עם החניך:</label>
+    <textarea id="situation" rows="5" placeholder="מה החניך אמר או עשה? מה קרה שם?"></textarea>
+
+    <button id="submitBtn" onclick="analyzeSituation()">נתח סיטואציה וקבל כלי תקשורת</button>
+
+    <div id="loading" class="loading">ה-AI מנתח ומנסח כלים שיקומיים... אנא המתני ⏳</div>
+    <div id="output"></div>
+</div>
+
+<script>
+    async function analyzeSituation() {
+        const apiKey = document.getElementById('apiKey').value.trim();
+        const situation = document.getElementById('situation').value.trim();
+        const submitBtn = document.getElementById('submitBtn');
+        const loading = document.getElementById('loading');
+        const output = document.getElementById('output');
+
+        if (!apiKey) { alert('אנא הכניסי מפתח API של Gemini'); return; }
+        if (!situation) { alert('אנא תארי את הסיטואציה'); return; }
+
+        const checkedDomains = Array.from(document.querySelectorAll('input[name="domain"]:checked')).map(cb => cb.value);
+        const domainText = checkedDomains.length > 0 ? `הסיטואציה קשורה לתחומים הבאים: ${checkedDomains.join(', ')}.` : '';
+
+        const systemPrompt = `אתה מומחה בכיר ומדריך מקצועי בעולם השיקום בבריאות הנפש, העובד לפי גישת ההחלמה והגישה הממוקדת בכוחות.
+תפקידך לנתח סיטואציות שחונכים מציגים, ולספק להם מפת דרכים מדויקת לתקשורת מקדמת והתערבות שיקומית.
+
+מבנה התשובה שלך חייב להיות קבוע, ברור, נעים ומחולק לחלקים הבאים (השתמש באימוג'יז ובכותרות בולטות):
+
+1️⃣ מתן תוקף ושיקוף (Validation & Reflection):
+איך החונך יכול לפתוח את השיחה? תן 2 אפשרויות למשפטים שמביעים אמפתיה עמוקה, תיקוף של הרגש (ולא של ההתנהגות השלילית), ושיקוף מדויק של החוויה של החניך.
+
+2️⃣ ממה כדאי להימנע? (התגובות הלא מקדמות):
+אילו שאלות או אמירות עלולות לחסום את החניך? הדגש איסור מוחלט על שאלות "למה" (כמו "למה הגבת ככה?", "למה שלא תנסה שוב?"). תן דוגמה ל-2 שאלות לא נכוחות לסיטואציה והסבר קצר מדוע הן חוסמות (שיפוטיות, מפעילות מגננה).
+
+3️⃣ השאלות המקדמות (מה / איך / איזה):
+תן 3-4 שאלות פתוחות וממוקדות חקירה. אסור להשתמש במילה "למה". השתמש בשאלות שמתחילות ב"מה", "איך" או "איזה" (למשל: "איך הרגשת כש...", "מה עזר לך ברגעים כאלה בעבר?", "איזה כוחות מצאת בעצך?").
+
+4️⃣ מנוע החלמה והנעה לפעולה:
+איך לסיים את המפגש מתוך תפיסת אוטונומיה ובחירה של החניך? הצע 1-2 שאלות שמכוונות למציאת פתרון או צעד קטן ופרקטי קדימה שהחניך בוחר בעצמו.`;
+
+        submitBtn.disabled = true;
+        loading.style.display = 'block';
+        output.innerText = '';
+
+        // חיבור ל-Gemini API
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+
+        try {
+            const response = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    contents: [{
+                        parts: [{
+                            text: `${systemPrompt}\n\nהקשר: ${domainText}\n\nהסיטואציה של החונך:\n${situation}`
+                        }]
+                    }]
+                })
+            });
+
+            const data = await response.json();
+            
+            if (data.candidates && data.candidates[0].content.parts[0].text) {
+                output.innerText = data.candidates[0].content.parts[0].text;
+            } else {
+                output.innerHTML = `<span style="color:var(--danger)">שגיאה בקבלת נתונים מה-AI. ודאי שהמפתח תקין.</span>`;
+            }
+        } catch (error) {
+            output.innerHTML = `<span style="color:var(--danger)">שגיאת תקשורת: ${error.message}</span>`;
+        } finally {
+            submitBtn.disabled = false;
+            loading.style.display = 'none';
+        }
+    }
+</script>
+
+</body>
+</html>
